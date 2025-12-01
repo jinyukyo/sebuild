@@ -1,0 +1,94 @@
+name: Build All Platforms
+
+on:
+  push:
+  pull_request:
+
+jobs:
+
+  # ================================
+  # macOS + iOS （需要 macOS runner）
+  # ================================
+  macos-ios:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v3
+
+      # ---- macOS Build ----
+      - name: Configure macOS
+        run: |
+          cmake -S . -B build_macos \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"
+      - name: Build macOS
+        run: cmake --build build_macos --config Release
+
+      # ---- iOS Build ----
+      - name: Configure iOS
+        run: |
+          cmake -S . -B build_ios \
+            -DCMAKE_TOOLCHAIN_FILE=/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/share/cmake/Modules/Platform/iOS.cmake \
+            -DCMAKE_OSX_ARCHITECTURES=arm64 \
+            -DCMAKE_SYSTEM_NAME=iOS \
+            -DCMAKE_OSX_DEPLOYMENT_TARGET=12.0 \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DENABLE_BITCODE=0
+
+      - name: Build iOS
+        run: cmake --build build_ios --config Release
+
+      - uses: actions/upload-artifact@v3
+        with:
+          name: macos-ios
+          path: |
+            build_macos
+            build_ios
+
+  # ================================
+  # Android
+  # ================================
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v3
+
+      # Install Android NDK
+      - name: Install NDK
+        uses: nttld/setup-ndk@v1
+        with:
+          ndk-version: r26d
+
+      - name: Configure Android (arm64)
+        run: |
+          cmake -S . -B build_android \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_TOOLCHAIN_FILE=$ANDROID_NDK/build/cmake/android.toolchain.cmake \
+            -DANDROID_ABI=arm64-v8a \
+            -DANDROID_PLATFORM=21
+
+      - name: Build Android
+        run: cmake --build build_android --config Release
+
+      - uses: actions/upload-artifact@v3
+        with:
+          name: android
+          path: build_android
+
+  # ================================
+  # Windows (MSVC)
+  # ================================
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v3
+
+      - name: Configure Windows
+        run: cmake -S . -B build_win -A x64 -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build Windows
+        run: cmake --build build_win --config Release
+
+      - uses: actions/upload-artifact@v3
+        with:
+          name: windows
+          path: build_win
